@@ -400,8 +400,19 @@ const ComponentFormModal = ({ t, onClose, onSubmit, initialData, typeRestriction
   const [offset, setOffset] = useState<number>(initialData?.params.backOffset || 10);
 
   const handleSubmit = () => {
-    if (!name || (!isSubComponent && !w)) return;
-    if (type !== ComponentType.POLYCHKA && !isSubComponent && !h && type !== ComponentType.DETAIL) return;
+    if (!name) return;
+    // Basic validation depending on type
+    const isMainTumba = type === ComponentType.TUMBA && !isSubComponent;
+    const isDetail = type === ComponentType.DETAIL;
+    const isPolychka = type === ComponentType.POLYCHKA;
+    const isDrawer = type === ComponentType.SHUKHLIADA;
+
+    if (!isSubComponent && !w) return; // Width required for top level components
+    if (!isPolychka && !h && !isDetail && !isDrawer) return; // Height required unless it's a shelf/drawer/detail logic
+    
+    // For sub-component drawer, we only need name, height (drawer side height), and settings
+    if (isDrawer && !h) return; 
+
     onSubmit(type, name, { width: w, height: h, depth: d, quantity: qty, jointType: joint, slideThickness: slide, backOffset: offset }, initialData?.id);
   };
 
@@ -416,17 +427,21 @@ const ComponentFormModal = ({ t, onClose, onSubmit, initialData, typeRestriction
           ))}</div>
           <div><label className="block text-[10px] font-black text-slate-300 uppercase tracking-[0.2em] mb-3">Назва</label>
           <input autoFocus className="w-full bg-slate-50 border-2 border-slate-100 rounded-2xl px-6 py-4 font-black text-slate-800 outline-none focus:border-emerald-500" placeholder="Напр. Верхня поличка" value={name} onChange={e => setName(e.target.value)} /></div>
+          
           <div className="grid grid-cols-3 gap-4">
             <InputField label={t('width')} value={w} onChange={setW} disabled={isSubComponent} />
             <InputField label={t('height')} value={h} onChange={setH} disabled={type === ComponentType.POLYCHKA} />
-            <InputField label={t('depth')} value={d} onChange={setD} disabled={isSubComponent && type === ComponentType.POLYCHKA} />
+            <InputField label={t('depth')} value={d} onChange={setD} disabled={isSubComponent && (type === ComponentType.POLYCHKA || type === ComponentType.SHUKHLIADA)} />
           </div>
+
           <div><label className="block text-[10px] font-black text-slate-300 uppercase tracking-[0.2em] mb-3">{t('quantity')}</label>
           <input type="number" className="w-full bg-slate-50 border-2 border-slate-100 rounded-2xl px-6 py-4 font-black text-slate-800 outline-none" value={qty || ''} onChange={e => setQty(Number(e.target.value))} /></div>
+          
           {!isSubComponent && type === ComponentType.TUMBA && (
             <div><label className="block text-[10px] font-black text-slate-300 uppercase tracking-[0.2em] mb-4">{t('joint')}</label>
             <div className="space-y-3">{[JointType.SIDES_BETWEEN, JointType.TOP_BOTTOM_BETWEEN, JointType.MIXED, JointType.KITCHEN_SLATS].map(jt => (<button key={jt} onClick={() => setJoint(jt)} className={`w-full text-left px-6 py-4 rounded-2xl border-2 text-xs font-black uppercase transition-all ${joint === jt ? 'border-emerald-500 bg-emerald-50 text-emerald-600' : 'border-slate-50 bg-slate-50 text-slate-400'}`}>{t(jt as any)}</button>))}</div></div>
           )}
+          
           {type === ComponentType.SHUKHLIADA && (
             <div className="grid grid-cols-2 gap-4 bg-slate-50 p-6 rounded-[2rem]">
               <div><label className="block text-[10px] font-black text-slate-300 uppercase tracking-widest mb-3">{t('slideThickness')}</label><input type="number" className="w-full bg-white border-2 border-slate-100 rounded-xl px-5 py-3 font-black text-slate-800 outline-none" value={slide} onChange={e => setSlide(Number(e.target.value))} /></div>
