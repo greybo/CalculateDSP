@@ -34,7 +34,8 @@ export const calculateComponentDetails = (
       break;
 
     case ComponentType.POLYCHKA:
-      details.push({ name: 'Поличка', height: width - 2 * thickness, width: depth, quantity: quantity, area: 0 });
+      // Shelf: Width - 2 * thickness, Depth remains
+      details.push({ name: 'Поличка', height: depth, width: width - 2 * thickness, quantity: quantity, area: 0 });
       break;
 
     case ComponentType.SHUKHLIADA:

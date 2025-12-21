@@ -53,7 +53,6 @@ const App: React.FC = () => {
     if (editingProject) {
       const updatedProjects = projects.map(p => {
         if (p.id === editingProject.id) {
-          // Recalculate all components with new thickness
           const updatedComponents = p.components.map(c => 
             calculateComponentDetails(c.type, c.name, c.params, thickness)
           );
@@ -258,7 +257,7 @@ const ProjectDashboard = ({ project, onBack, onAddComponent, onSelectComponent, 
       </button>
 
       <header className="mb-8 p-8 bg-white rounded-[2.5rem] shadow-sm border border-slate-100 flex justify-between items-start">
-        <div>
+        <div className="flex-1">
           <h1 className="text-3xl font-black text-slate-800 tracking-tight leading-none">{project.name}</h1>
           <div className="flex gap-2 mt-4">
             <span className="bg-emerald-600 text-white px-4 py-1.5 rounded-xl text-[10px] font-black uppercase tracking-widest">
@@ -269,9 +268,55 @@ const ProjectDashboard = ({ project, onBack, onAddComponent, onSelectComponent, 
             </span>
           </div>
         </div>
+        <button 
+          onClick={() => window.print()}
+          className="bg-slate-900 text-white p-4 rounded-2xl shadow-lg hover:bg-black transition-all active:scale-95 no-print"
+          title={t('print')}
+        >
+          <Printer className="w-6 h-6" />
+        </button>
       </header>
 
-      <div className="space-y-4">
+      {/* Printable All-Components List */}
+      <div className="hidden print:block space-y-10">
+        <h2 className="text-2xl font-black border-b-2 border-slate-900 pb-2 mb-4">
+          {project.name} - Повний список порізки
+        </h2>
+        {project.components.map((c: FurnitureComponent) => (
+          <div key={c.id} className="page-break-inside-avoid">
+            <h3 className="text-lg font-black bg-slate-100 px-4 py-2 rounded-lg mb-2 flex justify-between">
+              <span>{c.name} ({t(c.type as any)})</span>
+              <span className="text-sm">{c.totalArea.toFixed(3)} m²</span>
+            </h3>
+            <table className="w-full text-left text-sm border-collapse border border-slate-200">
+              <thead>
+                <tr className="bg-slate-50">
+                  <th className="border border-slate-200 px-3 py-2 font-bold uppercase tracking-widest text-[10px]">{t('detailName')}</th>
+                  <th className="border border-slate-200 px-3 py-2 font-bold uppercase tracking-widest text-[10px]">{t('dimensions')}</th>
+                  <th className="border border-slate-200 px-3 py-2 font-bold uppercase tracking-widest text-[10px] text-center">{t('quantity')}</th>
+                  <th className="border border-slate-200 px-3 py-2 font-bold uppercase tracking-widest text-[10px] text-right">{t('area')}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {c.details.map((d, i) => (
+                  <tr key={i}>
+                    <td className="border border-slate-200 px-3 py-2">{d.name}</td>
+                    <td className="border border-slate-200 px-3 py-2 font-mono">{Math.round(d.width)} x {Math.round(d.height)}</td>
+                    <td className="border border-slate-200 px-3 py-2 text-center font-bold">{d.quantity}</td>
+                    <td className="border border-slate-200 px-3 py-2 text-right">{d.area.toFixed(3)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        ))}
+        <div className="mt-8 pt-4 border-t-2 border-slate-900 text-right">
+          <p className="text-xl font-black">Загальна площа проекту: {calculateProjectTotalArea(project).toFixed(3)} m²</p>
+          <p className="text-sm text-slate-500">Матеріал: ДСП {project.thickness}мм</p>
+        </div>
+      </div>
+
+      <div className="space-y-4 no-print">
         {project.components.length === 0 ? (
           <div className="text-center py-20 bg-white rounded-[2.5rem] border-2 border-dashed border-slate-100">
             <Layers className="w-16 h-16 text-slate-100 mx-auto mb-4" />
@@ -287,11 +332,11 @@ const ProjectDashboard = ({ project, onBack, onAddComponent, onSelectComponent, 
               <div>
                 <h3 className="text-lg font-black text-slate-800">{c.name}</h3>
                 <p className="text-[10px] text-slate-400 uppercase tracking-widest font-black mt-1">
-                  {t(c.type as any)} • {c.params.width}x{c.params.height}
+                  {t(c.type as any)} • {c.params.width}x{c.type === ComponentType.POLYCHKA ? c.params.depth : c.params.height}
                 </p>
                 <p className="text-emerald-600 text-sm font-black mt-3">{c.totalArea.toFixed(3)} m²</p>
               </div>
-              <div className="flex items-center gap-1 no-print">
+              <div className="flex items-center gap-1">
                 <button 
                   onClick={(e) => { e.stopPropagation(); onEditComponent(c); }}
                   className="p-3 text-slate-200 hover:text-emerald-500 hover:bg-emerald-50 rounded-2xl transition-colors"
@@ -354,7 +399,7 @@ const DetailView = ({ component, onBack, t, thickness }: any) => {
             <p className="text-[10px] text-slate-400 font-black uppercase tracking-widest">{t('width')}</p>
             <p className="text-2xl font-black text-slate-800 mt-1">{component.params.width}<span className="text-[10px] ml-1 opacity-40 font-bold uppercase">mm</span></p>
           </div>
-          <div className="bg-slate-50 p-5 rounded-2xl border border-slate-100">
+          <div className={`bg-slate-50 p-5 rounded-2xl border border-slate-100 ${component.type === ComponentType.POLYCHKA ? 'opacity-20' : ''}`}>
             <p className="text-[10px] text-slate-400 font-black uppercase tracking-widest">{t('height')}</p>
             <p className="text-2xl font-black text-slate-800 mt-1">{component.params.height}<span className="text-[10px] ml-1 opacity-40 font-bold uppercase">mm</span></p>
           </div>
@@ -494,10 +539,17 @@ const ComponentFormModal = ({ t, onClose, onSubmit, initialData }: any) => {
   const [offset, setOffset] = useState<number>(initialData?.params.backOffset || 10);
 
   const handleSubmit = () => {
-    if (!name || !w || !h || (type !== ComponentType.DETAIL && type !== ComponentType.POLYCHKA && !d)) return;
+    // For POLYCHKA, we don't need height validation as we hide it
+    const isPolychka = type === ComponentType.POLYCHKA;
+    const isDetail = type === ComponentType.DETAIL;
+    
+    if (!name || !w || (!isPolychka && !h)) return;
+    if (!isDetail && !isPolychka && !d) return;
+    if (isPolychka && !d) return; // Polychka needs depth
+
     onSubmit(type, name, {
       width: w,
-      height: h,
+      height: isPolychka ? 0 : h,
       depth: d || 0,
       quantity: qty,
       jointType: joint,
@@ -544,7 +596,7 @@ const ComponentFormModal = ({ t, onClose, onSubmit, initialData }: any) => {
 
           <div className="grid grid-cols-3 gap-4">
             <InputField label={t('width')} value={w} onChange={setW} />
-            <InputField label={t('height')} value={h} onChange={setH} />
+            <InputField label={t('height')} value={h} onChange={setH} disabled={type === ComponentType.POLYCHKA} />
             <InputField label={t('depth')} value={d} onChange={setD} disabled={type === ComponentType.DETAIL} />
           </div>
 
@@ -608,12 +660,12 @@ const ComponentFormModal = ({ t, onClose, onSubmit, initialData }: any) => {
 };
 
 const InputField = ({ label, value, onChange, disabled }: any) => (
-  <div>
+  <div className={disabled ? 'opacity-20' : 'opacity-100'}>
     <label className="block text-[10px] font-black text-slate-300 uppercase tracking-widest mb-3">{label}</label>
     <input 
       type="number" 
       disabled={disabled}
-      className={`w-full bg-slate-50 border-2 border-slate-100 rounded-2xl px-4 py-4 font-black text-slate-800 outline-none transition-opacity ${disabled ? 'opacity-20' : 'opacity-100'}`} 
+      className={`w-full bg-slate-50 border-2 border-slate-100 rounded-2xl px-4 py-4 font-black text-slate-800 outline-none transition-opacity`} 
       value={value || ''} 
       onChange={e => onChange(Number(e.target.value))} 
     />
