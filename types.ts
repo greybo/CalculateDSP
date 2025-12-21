@@ -35,6 +35,7 @@ export interface FurnitureComponent {
     backOffset?: number; // for drawers
   };
   details: CutDetail[];
+  subComponents?: FurnitureComponent[];
   totalArea: number;
 }
 
