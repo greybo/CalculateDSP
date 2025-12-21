@@ -5,7 +5,7 @@ import { useI18n } from './i18n';
 import { calculateComponentDetails, calculateProjectTotalArea } from './calculator';
 import { 
   Plus, Trash2, ChevronRight, ArrowLeft, 
-  Printer, Layers, Package, Ruler, Globe, Edit2
+  Printer, Layers, Package, Ruler, Globe, Edit2, X
 } from 'lucide-react';
 
 const App: React.FC = () => {
@@ -14,8 +14,12 @@ const App: React.FC = () => {
 
   // Persistence logic
   const [projects, setProjects] = useState<Project[]>(() => {
-    const saved = localStorage.getItem('furniture_projects');
-    return saved ? JSON.parse(saved) : [];
+    try {
+      const saved = localStorage.getItem('furniture_projects');
+      return saved ? JSON.parse(saved) : [];
+    } catch (e) {
+      return [];
+    }
   });
 
   useEffect(() => {
@@ -45,11 +49,11 @@ const App: React.FC = () => {
   , [projects]);
 
   // Handlers - Projects
-  const saveProject = (name: string, thickness: number) => {
+  const handleSaveProject = (name: string, thickness: number) => {
     if (editingProject) {
-      // Update existing project and recalculate all its components with new thickness
       const updatedProjects = projects.map(p => {
         if (p.id === editingProject.id) {
+          // Recalculate all components with new thickness
           const updatedComponents = p.components.map(c => 
             calculateComponentDetails(c.type, c.name, c.params, thickness)
           );
@@ -88,7 +92,7 @@ const App: React.FC = () => {
   };
 
   // Handlers - Components
-  const saveComponent = (type: ComponentType, name: string, params: FurnitureComponent['params']) => {
+  const handleSaveComponent = (type: ComponentType, name: string, params: FurnitureComponent['params']) => {
     if (!activeProject) return;
     
     const calculated = calculateComponentDetails(type, name, params, activeProject.thickness);
@@ -134,7 +138,7 @@ const App: React.FC = () => {
 
   const toggleLang = () => setLang(l => l === 'uk' ? 'en' : 'uk');
 
-  // View Switching
+  // Views
   if (activeComponent) {
     return (
       <DetailView 
@@ -158,7 +162,7 @@ const App: React.FC = () => {
         t={t}
         isModalOpen={isComponentModalOpen}
         onCloseModal={closeComponentModal}
-        onSubmitComponent={saveComponent}
+        onSubmitComponent={handleSaveComponent}
         editingComponent={editingComponent}
       />
     );
@@ -166,57 +170,59 @@ const App: React.FC = () => {
 
   return (
     <div className="max-w-xl mx-auto min-h-screen pb-24 relative px-4 pt-6">
-      <header className="flex justify-between items-center mb-8">
+      <header className="flex justify-between items-center mb-8 no-print">
         <div>
-          <h1 className="text-3xl font-bold text-slate-800 tracking-tight">{t('projects')}</h1>
-          <p className="text-emerald-600 font-semibold">{t('totalArea')}: {globalTotalArea} m²</p>
+          <h1 className="text-3xl font-black text-slate-800 tracking-tight leading-tight">{t('projects')}</h1>
+          <p className="text-emerald-600 font-bold text-sm bg-emerald-50 px-3 py-1 rounded-full inline-block mt-2">
+            Σ {globalTotalArea} m²
+          </p>
         </div>
         <button 
           onClick={toggleLang}
           className="p-3 rounded-2xl bg-white shadow-sm border border-slate-200 hover:bg-slate-50 transition-all active:scale-90"
         >
-          <Globe className="w-5 h-5 text-slate-600" />
+          <Globe className="w-6 h-6 text-slate-600" />
         </button>
       </header>
 
       <div className="space-y-4">
         {projects.length === 0 ? (
-          <div className="text-center py-20 bg-white rounded-3xl border-2 border-dashed border-slate-200">
-            <Package className="w-12 h-12 text-slate-300 mx-auto mb-4" />
-            <p className="text-slate-500 font-medium">{t('noProjects')}</p>
+          <div className="text-center py-20 bg-white rounded-[2.5rem] border-2 border-dashed border-slate-200">
+            <Package className="w-16 h-16 text-slate-200 mx-auto mb-4" />
+            <p className="text-slate-400 font-bold uppercase tracking-widest text-xs">{t('noProjects')}</p>
           </div>
         ) : (
           projects.map(p => (
             <div 
               key={p.id}
-              className="bg-white rounded-2xl p-5 shadow-sm border border-slate-100 flex justify-between items-center group hover:shadow-md transition-all active:scale-[0.98]"
+              className="bg-white rounded-3xl p-6 shadow-sm border border-slate-100 flex justify-between items-center group hover:shadow-lg hover:shadow-slate-200/50 transition-all active:scale-[0.98] cursor-pointer"
               onClick={() => setActiveProjectId(p.id)}
             >
               <div className="flex-1">
-                <h3 className="text-lg font-bold text-slate-800">{p.name}</h3>
-                <div className="flex gap-2 mt-1">
-                  <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-1 bg-slate-100 text-slate-600 rounded-lg">
+                <h3 className="text-xl font-black text-slate-800">{p.name}</h3>
+                <div className="flex gap-2 mt-2">
+                  <span className="text-[10px] font-black uppercase tracking-widest px-3 py-1 bg-slate-100 text-slate-500 rounded-lg">
                     {p.thickness}mm
                   </span>
-                  <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-1 bg-emerald-50 text-emerald-600 rounded-lg">
+                  <span className="text-[10px] font-black uppercase tracking-widest px-3 py-1 bg-emerald-50 text-emerald-600 rounded-lg">
                     {calculateProjectTotalArea(p).toFixed(2)} m²
                   </span>
                 </div>
               </div>
-              <div className="flex items-center gap-1">
+              <div className="flex items-center gap-1 no-print">
                 <button 
                   onClick={(e) => { e.stopPropagation(); openEditProject(p); }}
-                  className="p-2 text-slate-400 hover:text-emerald-500 hover:bg-emerald-50 rounded-xl transition-colors"
+                  className="p-3 text-slate-300 hover:text-emerald-500 hover:bg-emerald-50 rounded-2xl transition-colors"
                 >
                   <Edit2 className="w-5 h-5" />
                 </button>
                 <button 
                   onClick={(e) => { e.stopPropagation(); deleteProject(p.id); }}
-                  className="p-2 text-slate-400 hover:text-red-500 hover:bg-red-50 rounded-xl transition-colors"
+                  className="p-3 text-slate-300 hover:text-red-500 hover:bg-red-50 rounded-2xl transition-colors"
                 >
                   <Trash2 className="w-5 h-5" />
                 </button>
-                <ChevronRight className="text-slate-300 ml-1" />
+                <ChevronRight className="text-slate-200 ml-1" />
               </div>
             </div>
           ))
@@ -225,7 +231,7 @@ const App: React.FC = () => {
 
       <button 
         onClick={() => setIsProjectModalOpen(true)}
-        className="fixed bottom-8 right-8 w-16 h-16 bg-emerald-600 text-white rounded-2xl shadow-xl flex items-center justify-center hover:bg-emerald-700 hover:-translate-y-1 transition-all z-10 active:scale-95"
+        className="fixed bottom-8 right-8 w-16 h-16 bg-slate-900 text-white rounded-2xl shadow-2xl flex items-center justify-center hover:bg-black hover:-translate-y-1 transition-all z-10 active:scale-95 no-print"
       >
         <Plus className="w-10 h-10" />
       </button>
@@ -234,7 +240,7 @@ const App: React.FC = () => {
         <ProjectFormModal 
           t={t} 
           onClose={closeProjectModal} 
-          onSubmit={saveProject}
+          onSubmit={handleSaveProject}
           initialData={editingProject}
         />
       )}
@@ -247,56 +253,58 @@ const App: React.FC = () => {
 const ProjectDashboard = ({ project, onBack, onAddComponent, onSelectComponent, onDeleteComponent, onEditComponent, t, isModalOpen, onCloseModal, onSubmitComponent, editingComponent }: any) => {
   return (
     <div className="max-w-xl mx-auto min-h-screen pb-24 px-4 pt-6">
-      <button onClick={onBack} className="mb-6 flex items-center gap-2 text-slate-600 font-bold hover:text-slate-800 transition-colors">
-        <ArrowLeft className="w-5 h-5" /> {t('back')}
+      <button onClick={onBack} className="mb-6 flex items-center gap-2 text-slate-500 font-black uppercase tracking-widest text-[10px] hover:text-slate-800 transition-colors no-print">
+        <ArrowLeft className="w-4 h-4" /> {t('back')}
       </button>
 
-      <header className="mb-8 p-6 bg-white rounded-3xl shadow-sm border border-slate-100">
-        <h1 className="text-3xl font-bold text-slate-800 tracking-tight">{project.name}</h1>
-        <div className="flex gap-2 mt-3">
-          <span className="bg-emerald-600 text-white px-4 py-1.5 rounded-xl text-xs font-bold uppercase tracking-widest">
-            {calculateProjectTotalArea(project).toFixed(2)} m²
-          </span>
-          <span className="bg-slate-800 text-white px-4 py-1.5 rounded-xl text-xs font-bold uppercase tracking-widest">
-            {project.thickness}mm
-          </span>
+      <header className="mb-8 p-8 bg-white rounded-[2.5rem] shadow-sm border border-slate-100 flex justify-between items-start">
+        <div>
+          <h1 className="text-3xl font-black text-slate-800 tracking-tight leading-none">{project.name}</h1>
+          <div className="flex gap-2 mt-4">
+            <span className="bg-emerald-600 text-white px-4 py-1.5 rounded-xl text-[10px] font-black uppercase tracking-widest">
+              {calculateProjectTotalArea(project).toFixed(2)} m²
+            </span>
+            <span className="bg-slate-200 text-slate-700 px-4 py-1.5 rounded-xl text-[10px] font-black uppercase tracking-widest">
+              {project.thickness}mm
+            </span>
+          </div>
         </div>
       </header>
 
       <div className="space-y-4">
         {project.components.length === 0 ? (
-          <div className="text-center py-20 bg-white rounded-3xl border-2 border-dashed border-slate-200">
-            <Layers className="w-12 h-12 text-slate-300 mx-auto mb-4" />
-            <p className="text-slate-500 font-medium">{t('noComponents')}</p>
+          <div className="text-center py-20 bg-white rounded-[2.5rem] border-2 border-dashed border-slate-100">
+            <Layers className="w-16 h-16 text-slate-100 mx-auto mb-4" />
+            <p className="text-slate-300 font-bold uppercase tracking-widest text-[10px]">{t('noComponents')}</p>
           </div>
         ) : (
           project.components.map((c: FurnitureComponent) => (
             <div 
               key={c.id}
               onClick={() => onSelectComponent(c.id)}
-              className="bg-white rounded-2xl p-5 shadow-sm border border-slate-100 flex justify-between items-center hover:shadow-md transition-all active:scale-[0.98]"
+              className="bg-white rounded-3xl p-6 shadow-sm border border-slate-100 flex justify-between items-center hover:shadow-lg transition-all active:scale-[0.98] cursor-pointer"
             >
               <div>
-                <h3 className="text-lg font-bold text-slate-800">{c.name}</h3>
-                <p className="text-[10px] text-slate-400 uppercase tracking-widest font-black mt-0.5">
-                  {t(c.type as any)} • {c.params.width}x{c.params.height}x{c.params.depth}
+                <h3 className="text-lg font-black text-slate-800">{c.name}</h3>
+                <p className="text-[10px] text-slate-400 uppercase tracking-widest font-black mt-1">
+                  {t(c.type as any)} • {c.params.width}x{c.params.height}
                 </p>
-                <p className="text-emerald-600 text-sm font-bold mt-2">{c.totalArea.toFixed(3)} m²</p>
+                <p className="text-emerald-600 text-sm font-black mt-3">{c.totalArea.toFixed(3)} m²</p>
               </div>
-              <div className="flex items-center gap-1">
+              <div className="flex items-center gap-1 no-print">
                 <button 
                   onClick={(e) => { e.stopPropagation(); onEditComponent(c); }}
-                  className="p-2 text-slate-300 hover:text-emerald-500 hover:bg-emerald-50 rounded-xl transition-colors"
+                  className="p-3 text-slate-200 hover:text-emerald-500 hover:bg-emerald-50 rounded-2xl transition-colors"
                 >
                   <Edit2 className="w-5 h-5" />
                 </button>
                 <button 
                   onClick={(e) => { e.stopPropagation(); onDeleteComponent(c.id); }}
-                  className="p-2 text-slate-300 hover:text-red-500 hover:bg-red-50 rounded-xl transition-colors"
+                  className="p-3 text-slate-200 hover:text-red-500 hover:bg-red-50 rounded-2xl transition-colors"
                 >
                   <Trash2 className="w-5 h-5" />
                 </button>
-                <ChevronRight className="text-slate-200 ml-1" />
+                <ChevronRight className="text-slate-100 ml-1" />
               </div>
             </div>
           ))
@@ -305,7 +313,7 @@ const ProjectDashboard = ({ project, onBack, onAddComponent, onSelectComponent, 
 
       <button 
         onClick={onAddComponent}
-        className="fixed bottom-8 right-8 w-16 h-16 bg-emerald-600 text-white rounded-2xl shadow-xl flex items-center justify-center hover:bg-emerald-700 hover:-translate-y-1 transition-all active:scale-95"
+        className="fixed bottom-8 right-8 w-16 h-16 bg-emerald-600 text-white rounded-2xl shadow-2xl flex items-center justify-center hover:bg-emerald-700 hover:-translate-y-1 transition-all active:scale-95 no-print"
       >
         <Plus className="w-10 h-10" />
       </button>
@@ -326,65 +334,65 @@ const DetailView = ({ component, onBack, t, thickness }: any) => {
   return (
     <div className="max-w-xl mx-auto min-h-screen pb-24 px-4 pt-6 bg-slate-50">
       <div className="flex justify-between items-center mb-6 no-print">
-        <button onClick={onBack} className="flex items-center gap-2 text-slate-600 font-bold hover:text-slate-800 transition-colors">
-          <ArrowLeft className="w-5 h-5" /> {t('back')}
+        <button onClick={onBack} className="flex items-center gap-2 text-slate-500 font-black uppercase tracking-widest text-[10px] hover:text-slate-800">
+          <ArrowLeft className="w-4 h-4" /> {t('back')}
         </button>
         <button 
           onClick={() => window.print()}
-          className="bg-slate-800 text-white px-5 py-2.5 rounded-2xl flex items-center gap-2 shadow-lg font-bold hover:bg-slate-900 transition-all active:scale-95"
+          className="bg-slate-900 text-white px-6 py-3 rounded-2xl flex items-center gap-2 shadow-xl font-black text-xs uppercase tracking-widest hover:bg-black transition-all active:scale-95"
         >
-          <Printer className="w-5 h-5" /> {t('print')}
+          <Printer className="w-4 h-4" /> {t('print')}
         </button>
       </div>
 
-      <header className="mb-8 p-8 bg-white rounded-3xl shadow-sm border border-slate-100">
-        <h1 className="text-3xl font-black text-slate-800 tracking-tight leading-none">{component.name}</h1>
-        <p className="text-slate-400 uppercase text-[10px] tracking-[0.2em] font-black mt-3">{t(component.type)}</p>
+      <header className="mb-8 p-10 bg-white rounded-[2.5rem] shadow-sm border border-slate-100">
+        <p className="text-slate-300 uppercase text-[10px] tracking-[0.3em] font-black mb-3">{t(component.type)}</p>
+        <h1 className="text-4xl font-black text-slate-800 tracking-tighter leading-none">{component.name}</h1>
         
-        <div className="grid grid-cols-3 gap-4 mt-8">
-          <div className="bg-slate-50 p-4 rounded-2xl border border-slate-100">
-            <p className="text-[10px] text-slate-400 font-black uppercase tracking-wider">{t('width')}</p>
-            <p className="text-xl font-black text-slate-800 mt-1">{component.params.width}<span className="text-xs text-slate-400 ml-0.5">mm</span></p>
+        <div className="grid grid-cols-3 gap-3 mt-10">
+          <div className="bg-slate-50 p-5 rounded-2xl border border-slate-100">
+            <p className="text-[10px] text-slate-400 font-black uppercase tracking-widest">{t('width')}</p>
+            <p className="text-2xl font-black text-slate-800 mt-1">{component.params.width}<span className="text-[10px] ml-1 opacity-40 font-bold uppercase">mm</span></p>
           </div>
-          <div className="bg-slate-50 p-4 rounded-2xl border border-slate-100">
-            <p className="text-[10px] text-slate-400 font-black uppercase tracking-wider">{t('height')}</p>
-            <p className="text-xl font-black text-slate-800 mt-1">{component.params.height}<span className="text-xs text-slate-400 ml-0.5">mm</span></p>
+          <div className="bg-slate-50 p-5 rounded-2xl border border-slate-100">
+            <p className="text-[10px] text-slate-400 font-black uppercase tracking-widest">{t('height')}</p>
+            <p className="text-2xl font-black text-slate-800 mt-1">{component.params.height}<span className="text-[10px] ml-1 opacity-40 font-bold uppercase">mm</span></p>
           </div>
-          <div className="bg-slate-50 p-4 rounded-2xl border border-slate-100">
-            <p className="text-[10px] text-slate-400 font-black uppercase tracking-wider">{t('depth')}</p>
-            <p className="text-xl font-black text-slate-800 mt-1">{component.params.depth}<span className="text-xs text-slate-400 ml-0.5">mm</span></p>
+          <div className="bg-slate-50 p-5 rounded-2xl border border-slate-100">
+            <p className="text-[10px] text-slate-400 font-black uppercase tracking-widest">{t('depth')}</p>
+            <p className="text-2xl font-black text-slate-800 mt-1">{component.params.depth}<span className="text-[10px] ml-1 opacity-40 font-bold uppercase">mm</span></p>
           </div>
         </div>
       </header>
 
-      <section className="bg-white rounded-3xl shadow-md border border-slate-100 overflow-hidden">
-        <div className="bg-slate-800 px-8 py-5 flex justify-between items-center text-white">
-          <h2 className="font-black text-lg uppercase tracking-widest">{t('results')}</h2>
-          <div className="flex flex-col items-end">
-             <span className="text-emerald-400 font-black text-xl leading-none">{component.totalArea.toFixed(3)}</span>
-             <span className="text-[10px] font-bold text-slate-400 uppercase tracking-tighter">m² total</span>
+      <section className="bg-white rounded-[2.5rem] shadow-xl border border-slate-100 overflow-hidden">
+        <div className="bg-slate-900 px-10 py-6 flex justify-between items-center text-white">
+          <h2 className="font-black text-sm uppercase tracking-widest">{t('results')}</h2>
+          <div className="text-right">
+             <span className="text-emerald-400 font-black text-2xl leading-none">{component.totalArea.toFixed(3)}</span>
+             <span className="text-[10px] font-bold text-slate-500 uppercase tracking-tighter block">m² total</span>
           </div>
         </div>
         
         <div className="overflow-x-auto">
           <table className="w-full text-left">
-            <thead className="bg-slate-50">
+            <thead className="bg-slate-50 border-b border-slate-100">
               <tr>
-                <th className="px-8 py-4 text-[10px] font-black text-slate-400 uppercase tracking-widest">{t('detailName')}</th>
-                <th className="px-8 py-4 text-[10px] font-black text-slate-400 uppercase tracking-widest">{t('dimensions')}</th>
-                <th className="px-8 py-4 text-[10px] font-black text-slate-400 uppercase tracking-widest text-center">{t('quantity')}</th>
-                <th className="px-8 py-4 text-[10px] font-black text-slate-400 uppercase tracking-widest text-right">{t('area')}</th>
+                <th className="px-10 py-5 text-[10px] font-black text-slate-400 uppercase tracking-widest">{t('detailName')}</th>
+                <th className="px-10 py-5 text-[10px] font-black text-slate-400 uppercase tracking-widest">{t('dimensions')}</th>
+                <th className="px-10 py-5 text-[10px] font-black text-slate-400 uppercase tracking-widest text-center">{t('quantity')}</th>
+                <th className="px-10 py-5 text-[10px] font-black text-slate-400 uppercase tracking-widest text-right">{t('area')}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
               {component.details.map((d: any, idx: number) => (
                 <tr key={idx} className="hover:bg-slate-50/50 transition-colors">
-                  <td className="px-8 py-5 text-sm font-bold text-slate-700">{d.name}</td>
-                  <td className="px-8 py-5 text-sm font-mono text-slate-500 font-medium whitespace-nowrap">
-                    {Math.round(d.width)} <span className="text-slate-300">×</span> {Math.round(d.height)}
+                  <td className="px-10 py-6 text-sm font-black text-slate-700">{d.name}</td>
+                  <td className="px-10 py-6 text-sm font-mono text-slate-400 font-bold whitespace-nowrap">
+                    {Math.round(d.width)} <span className="mx-1 text-slate-200">×</span> {Math.round(d.height)}
                   </td>
-                  <td className="px-8 py-5 text-sm text-slate-900 font-black text-center">{d.quantity}</td>
-                  <td className="px-8 py-5 text-sm text-emerald-600 font-black text-right">{d.area.toFixed(3)}</td>
+                  <td className="px-10 py-6 text-sm text-slate-900 font-black text-center">{d.quantity}</td>
+                  <td className="px-10 py-6 text-sm text-emerald-600 font-black text-right">{d.area.toFixed(3)}</td>
                 </tr>
               ))}
             </tbody>
@@ -392,13 +400,15 @@ const DetailView = ({ component, onBack, t, thickness }: any) => {
         </div>
       </section>
 
-      <div className="mt-10 p-5 bg-amber-50 rounded-2xl border border-amber-100 flex gap-4 items-start">
-        <Ruler className="w-6 h-6 text-amber-600 shrink-0 mt-0.5" />
+      <div className="mt-10 p-8 bg-amber-50 rounded-[2rem] border border-amber-100 flex gap-5 items-start">
+        <div className="bg-amber-100 p-3 rounded-2xl">
+            <Ruler className="w-6 h-6 text-amber-600" />
+        </div>
         <div>
-          <p className="text-sm text-amber-900 font-bold">Специфікація порізки</p>
-          <p className="text-xs text-amber-700 mt-1 leading-relaxed">
-            Розраховано для матеріалу товщиною {thickness} мм. Усі вказані розміри є розмірами готових деталей. 
-            При замовленні порізки враховуйте напрям текстури (перший розмір зазвичай йде по текстурі).
+          <p className="text-sm text-amber-900 font-black uppercase tracking-widest">Специфікація деталювання</p>
+          <p className="text-xs text-amber-700/80 mt-2 leading-relaxed font-medium">
+            Матеріал: ДСП {thickness} мм. Всі розміри в міліметрах. <br/>
+            Увага: Перший розмір деталі в таблиці вважається розміром по текстурі матеріалу.
           </p>
         </div>
       </div>
@@ -413,35 +423,36 @@ const ProjectFormModal = ({ t, onClose, onSubmit, initialData }: any) => {
   const [thickness, setThickness] = useState(initialData?.thickness || 16);
 
   return (
-    <div className="fixed inset-0 bg-slate-900/80 backdrop-blur-md z-50 flex items-end sm:items-center justify-center p-0 sm:p-4">
-      <div className="bg-white w-full max-w-md rounded-t-[2.5rem] sm:rounded-[2.5rem] p-8 animate-in slide-in-from-bottom duration-300 shadow-2xl">
-        <h2 className="text-2xl font-black text-slate-800 mb-8 tracking-tight">
+    <div className="fixed inset-0 bg-slate-900/90 backdrop-blur-xl z-50 flex items-end sm:items-center justify-center p-0 sm:p-6 no-print">
+      <div className="bg-white w-full max-w-md rounded-t-[3rem] sm:rounded-[3rem] p-10 animate-in slide-in-from-bottom duration-300 shadow-2xl relative">
+        <button onClick={onClose} className="absolute top-8 right-8 text-slate-300 hover:text-slate-800 transition-colors"><X className="w-6 h-6"/></button>
+        <h2 className="text-3xl font-black text-slate-800 mb-10 tracking-tighter">
           {initialData ? t('edit') : t('addProject')}
         </h2>
         
-        <div className="space-y-6">
+        <div className="space-y-8">
           <div>
-            <label className="block text-[10px] font-black text-slate-400 uppercase tracking-widest mb-3">{t('projectName')}</label>
+            <label className="block text-[10px] font-black text-slate-300 uppercase tracking-[0.2em] mb-4">{t('projectName')}</label>
             <input 
               autoFocus
-              className="w-full bg-slate-50 border-2 border-slate-100 rounded-2xl px-5 py-4 text-lg font-bold text-slate-700 focus:ring-4 focus:ring-emerald-500/10 focus:border-emerald-500 outline-none transition-all"
-              placeholder="Напр. Кухня"
+              className="w-full bg-slate-50 border-2 border-slate-100 rounded-2xl px-6 py-4 text-xl font-black text-slate-800 focus:ring-8 focus:ring-emerald-500/10 focus:border-emerald-500 outline-none transition-all placeholder:text-slate-200"
+              placeholder="Напр. Гардероб"
               value={name}
               onChange={e => setName(e.target.value)}
             />
           </div>
           
           <div>
-            <label className="block text-[10px] font-black text-slate-400 uppercase tracking-widest mb-3">{t('thickness')}</label>
+            <label className="block text-[10px] font-black text-slate-300 uppercase tracking-[0.2em] mb-4">{t('thickness')}</label>
             <div className="grid grid-cols-3 gap-3">
               {[16, 18, 25].map(v => (
                 <button
                   key={v}
                   onClick={() => setThickness(v)}
-                  className={`py-4 rounded-2xl border-2 font-black transition-all ${
+                  className={`py-5 rounded-2xl border-2 font-black transition-all ${
                     thickness === v 
-                      ? 'border-emerald-500 bg-emerald-50 text-emerald-700 shadow-sm shadow-emerald-100' 
-                      : 'border-slate-50 bg-slate-50 text-slate-400 hover:border-slate-200'
+                      ? 'border-emerald-500 bg-emerald-50 text-emerald-600 shadow-xl shadow-emerald-500/10' 
+                      : 'border-slate-50 bg-slate-50 text-slate-300 hover:border-slate-200'
                   }`}
                 >
                   {v}
@@ -451,17 +462,17 @@ const ProjectFormModal = ({ t, onClose, onSubmit, initialData }: any) => {
           </div>
         </div>
 
-        <div className="flex gap-4 mt-10">
+        <div className="flex gap-4 mt-12">
           <button 
             onClick={onClose}
-            className="flex-1 py-4 text-slate-400 font-bold hover:text-slate-600 transition-colors"
+            className="flex-1 py-5 text-slate-300 font-black uppercase tracking-widest text-xs"
           >
             {t('cancel')}
           </button>
           <button 
             onClick={() => name && onSubmit(name, thickness)}
             disabled={!name}
-            className="flex-1 py-4 bg-emerald-600 text-white font-black rounded-2xl shadow-xl shadow-emerald-200 hover:bg-emerald-700 disabled:opacity-50 disabled:shadow-none transition-all active:scale-95"
+            className="flex-[2] py-5 bg-slate-900 text-white font-black rounded-2xl shadow-2xl shadow-slate-900/20 hover:bg-black disabled:opacity-30 disabled:shadow-none transition-all active:scale-95 uppercase tracking-widest text-xs"
           >
             {t('save')}
           </button>
@@ -496,22 +507,23 @@ const ComponentFormModal = ({ t, onClose, onSubmit, initialData }: any) => {
   };
 
   return (
-    <div className="fixed inset-0 bg-slate-900/80 backdrop-blur-md z-50 flex items-center justify-center p-4">
-      <div className="bg-white w-full max-w-lg max-h-[95vh] overflow-y-auto rounded-[2.5rem] p-8 shadow-2xl scrollbar-hide">
-        <h2 className="text-2xl font-black text-slate-800 mb-8 tracking-tight">
+    <div className="fixed inset-0 bg-slate-900/90 backdrop-blur-xl z-50 flex items-center justify-center p-4 no-print">
+      <div className="bg-white w-full max-w-lg max-h-[90vh] overflow-y-auto rounded-[3rem] p-10 shadow-2xl scrollbar-hide relative">
+        <button onClick={onClose} className="absolute top-8 right-8 text-slate-300 hover:text-slate-800 transition-colors"><X className="w-6 h-6"/></button>
+        <h2 className="text-3xl font-black text-slate-800 mb-10 tracking-tighter">
           {initialData ? t('edit') : t('addComponent')}
         </h2>
         
-        <div className="space-y-6">
+        <div className="space-y-8">
           <div className="flex flex-wrap gap-2">
             {[ComponentType.TUMBA, ComponentType.POLYCHKA, ComponentType.SHUKHLIADA, ComponentType.DETAIL].map(ct => (
               <button
                 key={ct}
                 onClick={() => setType(ct)}
-                className={`px-4 py-2 rounded-xl text-[10px] font-black uppercase tracking-widest border-2 transition-all ${
+                className={`px-5 py-3 rounded-2xl text-[10px] font-black uppercase tracking-widest border-2 transition-all ${
                   type === ct 
-                    ? 'border-emerald-500 bg-emerald-50 text-emerald-700' 
-                    : 'border-slate-50 bg-slate-50 text-slate-400 hover:border-slate-200'
+                    ? 'border-emerald-500 bg-emerald-50 text-emerald-600' 
+                    : 'border-slate-50 bg-slate-50 text-slate-300 hover:border-slate-200'
                 }`}
               >
                 {t(ct as any)}
@@ -520,11 +532,11 @@ const ComponentFormModal = ({ t, onClose, onSubmit, initialData }: any) => {
           </div>
 
           <div>
-            <label className="block text-[10px] font-black text-slate-400 uppercase tracking-widest mb-2">Назва</label>
+            <label className="block text-[10px] font-black text-slate-300 uppercase tracking-[0.2em] mb-3">Назва елементу</label>
             <input 
               autoFocus
-              className="w-full bg-slate-50 border-2 border-slate-100 rounded-2xl px-5 py-3 font-bold text-slate-700 outline-none focus:border-emerald-500 transition-all"
-              placeholder="Напр. Нижній модуль"
+              className="w-full bg-slate-50 border-2 border-slate-100 rounded-2xl px-6 py-4 font-black text-slate-800 outline-none focus:border-emerald-500 transition-all placeholder:text-slate-200"
+              placeholder="Напр. Поличка взуттєва"
               value={name}
               onChange={e => setName(e.target.value)}
             />
@@ -537,22 +549,22 @@ const ComponentFormModal = ({ t, onClose, onSubmit, initialData }: any) => {
           </div>
 
           <div>
-            <label className="block text-[10px] font-black text-slate-400 uppercase tracking-widest mb-2">{t('quantity')}</label>
-            <input type="number" className="w-full bg-slate-50 border-2 border-slate-100 rounded-2xl px-5 py-3 font-bold text-slate-700 outline-none" value={qty || ''} onChange={e => setQty(Number(e.target.value))} />
+            <label className="block text-[10px] font-black text-slate-300 uppercase tracking-[0.2em] mb-3">{t('quantity')}</label>
+            <input type="number" className="w-full bg-slate-50 border-2 border-slate-100 rounded-2xl px-6 py-4 font-black text-slate-800 outline-none" value={qty || ''} onChange={e => setQty(Number(e.target.value))} />
           </div>
 
           {type === ComponentType.TUMBA && (
             <div>
-              <label className="block text-[10px] font-black text-slate-400 uppercase tracking-widest mb-3">{t('joint')}</label>
-              <div className="space-y-2">
+              <label className="block text-[10px] font-black text-slate-300 uppercase tracking-[0.2em] mb-4">{t('joint')}</label>
+              <div className="space-y-3">
                 {[JointType.SIDES_BETWEEN, JointType.TOP_BOTTOM_BETWEEN, JointType.MIXED, JointType.KITCHEN_SLATS].map(jt => (
                   <button
                     key={jt}
                     onClick={() => setJoint(jt)}
-                    className={`w-full text-left px-5 py-3.5 rounded-2xl border-2 text-xs font-bold transition-all ${
+                    className={`w-full text-left px-6 py-4 rounded-2xl border-2 text-xs font-black uppercase tracking-widest transition-all ${
                       joint === jt 
-                        ? 'border-emerald-500 bg-emerald-50 text-emerald-700' 
-                        : 'border-slate-50 bg-slate-50 text-slate-500'
+                        ? 'border-emerald-500 bg-emerald-50 text-emerald-600' 
+                        : 'border-slate-50 bg-slate-50 text-slate-400'
                     }`}
                   >
                     {t(jt as any)}
@@ -563,29 +575,29 @@ const ComponentFormModal = ({ t, onClose, onSubmit, initialData }: any) => {
           )}
 
           {type === ComponentType.SHUKHLIADA && (
-            <div className="grid grid-cols-2 gap-4 bg-slate-50 p-4 rounded-2xl">
+            <div className="grid grid-cols-2 gap-4 bg-slate-50 p-6 rounded-[2rem]">
               <div>
-                <label className="block text-[10px] font-black text-slate-400 uppercase tracking-widest mb-2">{t('slideThickness')}</label>
-                <input type="number" className="w-full bg-white border-2 border-slate-100 rounded-xl px-4 py-2 font-bold text-slate-700 outline-none" value={slide} onChange={e => setSlide(Number(e.target.value))} />
+                <label className="block text-[10px] font-black text-slate-300 uppercase tracking-widest mb-3">{t('slideThickness')}</label>
+                <input type="number" className="w-full bg-white border-2 border-slate-100 rounded-xl px-5 py-3 font-black text-slate-800 outline-none" value={slide} onChange={e => setSlide(Number(e.target.value))} />
               </div>
               <div>
-                <label className="block text-[10px] font-black text-slate-400 uppercase tracking-widest mb-2">{t('backOffset')}</label>
-                <input type="number" className="w-full bg-white border-2 border-slate-100 rounded-xl px-4 py-2 font-bold text-slate-700 outline-none" value={offset} onChange={e => setOffset(Number(e.target.value))} />
+                <label className="block text-[10px] font-black text-slate-300 uppercase tracking-widest mb-3">{t('backOffset')}</label>
+                <input type="number" className="w-full bg-white border-2 border-slate-100 rounded-xl px-5 py-3 font-black text-slate-800 outline-none" value={offset} onChange={e => setOffset(Number(e.target.value))} />
               </div>
             </div>
           )}
         </div>
 
-        <div className="flex gap-4 mt-10">
+        <div className="flex gap-4 mt-12">
           <button 
             onClick={onClose}
-            className="flex-1 py-4 text-slate-400 font-bold"
+            className="flex-1 py-5 text-slate-300 font-black uppercase tracking-widest text-xs"
           >
             {t('cancel')}
           </button>
           <button 
             onClick={handleSubmit}
-            className="flex-1 py-4 bg-emerald-600 text-white font-black rounded-2xl shadow-xl shadow-emerald-100 hover:bg-emerald-700 transition-all active:scale-95"
+            className="flex-[2] py-5 bg-emerald-600 text-white font-black rounded-2xl shadow-2xl shadow-emerald-500/20 hover:bg-emerald-700 transition-all active:scale-95 uppercase tracking-widest text-xs"
           >
             {t('calculate')}
           </button>
@@ -597,11 +609,11 @@ const ComponentFormModal = ({ t, onClose, onSubmit, initialData }: any) => {
 
 const InputField = ({ label, value, onChange, disabled }: any) => (
   <div>
-    <label className="block text-[10px] font-black text-slate-400 uppercase tracking-widest mb-2">{label}</label>
+    <label className="block text-[10px] font-black text-slate-300 uppercase tracking-widest mb-3">{label}</label>
     <input 
       type="number" 
       disabled={disabled}
-      className={`w-full bg-slate-50 border-2 border-slate-100 rounded-2xl px-4 py-3 font-bold text-slate-700 outline-none transition-opacity ${disabled ? 'opacity-30' : 'opacity-100'}`} 
+      className={`w-full bg-slate-50 border-2 border-slate-100 rounded-2xl px-4 py-4 font-black text-slate-800 outline-none transition-opacity ${disabled ? 'opacity-20' : 'opacity-100'}`} 
       value={value || ''} 
       onChange={e => onChange(Number(e.target.value))} 
     />
