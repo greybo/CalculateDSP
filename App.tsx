@@ -1,11 +1,11 @@
 
 import React, { useState, useEffect, useMemo } from 'react';
-import { Project, ComponentType, JointType, Language, FurnitureComponent } from './types';
+import { Project, ComponentType, JointType, Language, FurnitureComponent, FillingType, FillingElement, CutDetail } from './types';
 import { translations, useI18n } from './i18n';
 import { calculateComponentDetails, calculateProjectTotalArea } from './calculator';
-import { 
-  Plus, Trash2, ChevronRight, ArrowLeft, Save, 
-  Printer, MoreVertical, Layers, Package, Ruler, Globe 
+import {
+  Plus, Trash2, ChevronRight, ArrowLeft, Save,
+  Printer, MoreVertical, Layers, Package, Ruler, Globe, Edit, X
 } from 'lucide-react';
 
 const App: React.FC = () => {
@@ -87,16 +87,159 @@ const App: React.FC = () => {
     setProjects(updatedProjects);
   };
 
+  const updateComponentDetail = (detailIndex: number, detailData: any) => {
+    if (!activeProject || !activeComponent) return;
+    const updatedProjects = projects.map(p => {
+      if (p.id === activeProject.id) {
+        return {
+          ...p,
+          components: p.components.map(c => {
+            if (c.id === activeComponent.id) {
+              const updatedDetails = [...c.details];
+              updatedDetails[detailIndex] = {
+                ...detailData,
+                area: (detailData.width * detailData.height * detailData.quantity) / 1000000
+              };
+              const totalArea = updatedDetails.reduce((sum, d) => sum + d.area, 0);
+              return { ...c, details: updatedDetails, totalArea };
+            }
+            return c;
+          })
+        };
+      }
+      return p;
+    });
+    setProjects(updatedProjects);
+  };
+
+  const deleteComponentDetail = (detailIndex: number) => {
+    if (!activeProject || !activeComponent || !window.confirm(t('confirmDelete'))) return;
+    const updatedProjects = projects.map(p => {
+      if (p.id === activeProject.id) {
+        return {
+          ...p,
+          components: p.components.map(c => {
+            if (c.id === activeComponent.id) {
+              const updatedDetails = c.details.filter((_, idx) => idx !== detailIndex);
+              const totalArea = updatedDetails.reduce((sum, d) => sum + d.area, 0);
+              return { ...c, details: updatedDetails, totalArea };
+            }
+            return c;
+          })
+        };
+      }
+      return p;
+    });
+    setProjects(updatedProjects);
+  };
+
+  const addComponentDetail = (detailData: any) => {
+    if (!activeProject || !activeComponent) return;
+    const updatedProjects = projects.map(p => {
+      if (p.id === activeProject.id) {
+        return {
+          ...p,
+          components: p.components.map(c => {
+            if (c.id === activeComponent.id) {
+              const newDetail: CutDetail = {
+                ...detailData,
+                area: (detailData.width * detailData.height * detailData.quantity) / 1000000
+              };
+              const updatedDetails = [...c.details, newDetail];
+              const totalArea = updatedDetails.reduce((sum, d) => sum + d.area, 0);
+              return { ...c, details: updatedDetails, totalArea };
+            }
+            return c;
+          })
+        };
+      }
+      return p;
+    });
+    setProjects(updatedProjects);
+  };
+
+  const updateComponentFilling = (fillingId: string, fillingData: any) => {
+    if (!activeProject || !activeComponent) return;
+    const updatedProjects = projects.map(p => {
+      if (p.id === activeProject.id) {
+        return {
+          ...p,
+          components: p.components.map(c => {
+            if (c.id === activeComponent.id) {
+              const updatedFilling = (c.filling || []).map(f =>
+                f.id === fillingId ? { ...f, ...fillingData } : f
+              );
+              return { ...c, filling: updatedFilling };
+            }
+            return c;
+          })
+        };
+      }
+      return p;
+    });
+    setProjects(updatedProjects);
+  };
+
+  const deleteComponentFilling = (fillingId: string) => {
+    if (!activeProject || !activeComponent || !window.confirm(t('confirmDelete'))) return;
+    const updatedProjects = projects.map(p => {
+      if (p.id === activeProject.id) {
+        return {
+          ...p,
+          components: p.components.map(c => {
+            if (c.id === activeComponent.id) {
+              const updatedFilling = (c.filling || []).filter(f => f.id !== fillingId);
+              return { ...c, filling: updatedFilling };
+            }
+            return c;
+          })
+        };
+      }
+      return p;
+    });
+    setProjects(updatedProjects);
+  };
+
+  const addComponentFilling = (fillingData: any) => {
+    if (!activeProject || !activeComponent) return;
+    const updatedProjects = projects.map(p => {
+      if (p.id === activeProject.id) {
+        return {
+          ...p,
+          components: p.components.map(c => {
+            if (c.id === activeComponent.id) {
+              const newFilling: FillingElement = {
+                id: crypto.randomUUID(),
+                ...fillingData
+              };
+              const updatedFilling = [...(c.filling || []), newFilling];
+              return { ...c, filling: updatedFilling };
+            }
+            return c;
+          })
+        };
+      }
+      return p;
+    });
+    setProjects(updatedProjects);
+  };
+
   const toggleLang = () => setLang(l => l === 'uk' ? 'en' : 'uk');
 
   // Views
   if (activeComponent) {
     return (
-      <DetailView 
-        component={activeComponent} 
-        onBack={() => setActiveComponentId(null)} 
-        t={t} 
+      <DetailView
+        component={activeComponent}
+        onBack={() => setActiveComponentId(null)}
+        t={t}
         thickness={activeProject?.thickness || 16}
+        onUpdateDetail={updateComponentDetail}
+        onDeleteDetail={deleteComponentDetail}
+        onAddDetail={addComponentDetail}
+        onUpdateFilling={updateComponentFilling}
+        onDeleteFilling={deleteComponentFilling}
+        onAddFilling={addComponentFilling}
       />
     );
   }
@@ -257,14 +400,59 @@ const ProjectDashboard = ({ project, onBack, onAddComponent, onSelectComponent, 
   );
 };
 
-const DetailView = ({ component, onBack, t, thickness }: any) => {
+const DetailView = ({ component, onBack, t, thickness, onUpdateDetail, onDeleteDetail, onAddDetail, onUpdateFilling, onDeleteFilling, onAddFilling }: any) => {
+  const [isDetailModalOpen, setIsDetailModalOpen] = useState(false);
+  const [isFillingModalOpen, setIsFillingModalOpen] = useState(false);
+  const [editingDetail, setEditingDetail] = useState<{detail: CutDetail, index: number} | null>(null);
+  const [editingFilling, setEditingFilling] = useState<FillingElement | null>(null);
+
+  const handleEditDetail = (detail: CutDetail, index: number) => {
+    setEditingDetail({detail, index});
+    setIsDetailModalOpen(true);
+  };
+
+  const handleAddDetail = () => {
+    setEditingDetail(null);
+    setIsDetailModalOpen(true);
+  };
+
+  const handleDetailSubmit = (detailData: any) => {
+    if (editingDetail !== null) {
+      onUpdateDetail(editingDetail.index, detailData);
+    } else {
+      onAddDetail(detailData);
+    }
+    setIsDetailModalOpen(false);
+    setEditingDetail(null);
+  };
+
+  const handleEditFilling = (element: FillingElement) => {
+    setEditingFilling(element);
+    setIsFillingModalOpen(true);
+  };
+
+  const handleAddFilling = () => {
+    setEditingFilling(null);
+    setIsFillingModalOpen(true);
+  };
+
+  const handleFillingSubmit = (fillingData: any) => {
+    if (editingFilling) {
+      onUpdateFilling(editingFilling.id, fillingData);
+    } else {
+      onAddFilling(fillingData);
+    }
+    setIsFillingModalOpen(false);
+    setEditingFilling(null);
+  };
+
   return (
     <div className="max-w-xl mx-auto min-h-screen pb-24 px-4 pt-6 bg-slate-50">
       <div className="flex justify-between items-center mb-6 no-print">
         <button onClick={onBack} className="flex items-center gap-2 text-slate-600 font-medium">
           <ArrowLeft className="w-4 h-4" /> {t('back')}
         </button>
-        <button 
+        <button
           onClick={() => window.print()}
           className="bg-emerald-600 text-white px-4 py-2 rounded-lg flex items-center gap-2 shadow-sm font-medium"
         >
@@ -275,7 +463,7 @@ const DetailView = ({ component, onBack, t, thickness }: any) => {
       <header className="mb-8 p-6 bg-white rounded-2xl shadow-sm border border-slate-100">
         <h1 className="text-2xl font-bold text-slate-800">{component.name}</h1>
         <p className="text-slate-500 uppercase text-xs tracking-widest font-bold mt-1">{t(component.type)}</p>
-        
+
         <div className="grid grid-cols-3 gap-4 mt-6">
           <div className="bg-slate-50 p-3 rounded-xl border border-slate-100">
             <p className="text-[10px] text-slate-400 font-bold uppercase">{t('width')}</p>
@@ -292,36 +480,137 @@ const DetailView = ({ component, onBack, t, thickness }: any) => {
         </div>
       </header>
 
-      <section className="bg-white rounded-2xl shadow-sm border border-slate-100 overflow-hidden">
+      {/* Main Details Section */}
+      <section className="bg-white rounded-2xl shadow-sm border border-slate-100 overflow-hidden mb-6">
         <div className="bg-slate-50 px-6 py-4 border-b border-slate-100 flex justify-between items-center">
-          <h2 className="font-bold text-slate-800 text-lg">{t('results')}</h2>
-          <span className="text-emerald-600 font-bold">{component.totalArea.toFixed(3)} m²</span>
+          <h2 className="font-bold text-slate-800 text-lg">{t('mainDetails')}</h2>
+          <div className="flex items-center gap-3">
+            <span className="text-emerald-600 font-bold">{component.totalArea.toFixed(3)} m²</span>
+            <button
+              onClick={handleAddDetail}
+              className="p-1.5 bg-emerald-600 text-white rounded-lg hover:bg-emerald-700 transition-colors no-print"
+            >
+              <Plus className="w-4 h-4" />
+            </button>
+          </div>
         </div>
-        
-        <div className="overflow-x-auto">
-          <table className="w-full text-left">
-            <thead className="bg-slate-50/50">
-              <tr>
-                <th className="px-6 py-3 text-xs font-bold text-slate-400 uppercase tracking-wider">{t('detailName')}</th>
-                <th className="px-6 py-3 text-xs font-bold text-slate-400 uppercase tracking-wider">{t('dimensions')}</th>
-                <th className="px-6 py-3 text-xs font-bold text-slate-400 uppercase tracking-wider text-center">{t('quantity')}</th>
-                <th className="px-6 py-3 text-xs font-bold text-slate-400 uppercase tracking-wider text-right">{t('area')}</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100">
-              {component.details.map((d: any, idx: number) => (
-                <tr key={idx} className="hover:bg-slate-50/50">
-                  <td className="px-6 py-4 text-sm font-semibold text-slate-700">{d.name}</td>
-                  <td className="px-6 py-4 text-sm text-slate-600 whitespace-nowrap">
-                    <span className="font-mono">{Math.round(d.width)} x {Math.round(d.height)}</span>
-                  </td>
-                  <td className="px-6 py-4 text-sm text-slate-700 font-bold text-center">{d.quantity}</td>
-                  <td className="px-6 py-4 text-sm text-emerald-600 font-bold text-right">{d.area.toFixed(3)}</td>
+
+        {component.details.length === 0 ? (
+          <div className="text-center py-12 px-6">
+            <Package className="w-10 h-10 text-slate-300 mx-auto mb-3" />
+            <p className="text-slate-500 text-sm">{t('noMainDetails')}</p>
+          </div>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-left">
+              <thead className="bg-slate-50/50">
+                <tr>
+                  <th className="px-6 py-3 text-xs font-bold text-slate-400 uppercase tracking-wider">{t('detailName')}</th>
+                  <th className="px-6 py-3 text-xs font-bold text-slate-400 uppercase tracking-wider">{t('dimensions')}</th>
+                  <th className="px-6 py-3 text-xs font-bold text-slate-400 uppercase tracking-wider text-center">{t('quantity')}</th>
+                  <th className="px-6 py-3 text-xs font-bold text-slate-400 uppercase tracking-wider text-right">{t('area')}</th>
+                  <th className="px-6 py-3 text-xs font-bold text-slate-400 uppercase tracking-wider text-right no-print">Дії</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {component.details.map((d: CutDetail, idx: number) => (
+                  <tr key={idx} className="hover:bg-slate-50/50">
+                    <td className="px-6 py-4 text-sm font-semibold text-slate-700">{d.name}</td>
+                    <td className="px-6 py-4 text-sm text-slate-600 whitespace-nowrap">
+                      <span className="font-mono">{Math.round(d.width)} x {Math.round(d.height)}</span>
+                    </td>
+                    <td className="px-6 py-4 text-sm text-slate-700 font-bold text-center">{d.quantity}</td>
+                    <td className="px-6 py-4 text-sm text-emerald-600 font-bold text-right">{d.area.toFixed(3)}</td>
+                    <td className="px-6 py-4 text-right no-print">
+                      <div className="flex items-center justify-end gap-1">
+                        <button
+                          onClick={() => handleEditDetail(d, idx)}
+                          className="p-1.5 text-slate-400 hover:text-emerald-600 hover:bg-emerald-50 rounded-lg transition-colors"
+                        >
+                          <Edit className="w-4 h-4" />
+                        </button>
+                        <button
+                          onClick={() => onDeleteDetail(idx)}
+                          className="p-1.5 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
+
+      {/* Cabinet Filling Section */}
+      <section className="bg-white rounded-2xl shadow-sm border border-slate-100 overflow-hidden mb-6">
+        <div className="bg-slate-50 px-6 py-4 border-b border-slate-100 flex justify-between items-center">
+          <h2 className="font-bold text-slate-800 text-lg">{t('cabinetFilling')}</h2>
+          <button
+            onClick={handleAddFilling}
+            className="p-1.5 bg-emerald-600 text-white rounded-lg hover:bg-emerald-700 transition-colors no-print"
+          >
+            <Plus className="w-4 h-4" />
+          </button>
         </div>
+
+        {(!component.filling || component.filling.length === 0) ? (
+          <div className="text-center py-12 px-6">
+            <Layers className="w-10 h-10 text-slate-300 mx-auto mb-3" />
+            <p className="text-slate-500 text-sm">{t('noFilling')}</p>
+          </div>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-left">
+              <thead className="bg-slate-50/50">
+                <tr>
+                  <th className="px-6 py-3 text-xs font-bold text-slate-400 uppercase tracking-wider">Назва</th>
+                  <th className="px-6 py-3 text-xs font-bold text-slate-400 uppercase tracking-wider">Тип</th>
+                  <th className="px-6 py-3 text-xs font-bold text-slate-400 uppercase tracking-wider">{t('dimensions')}</th>
+                  <th className="px-6 py-3 text-xs font-bold text-slate-400 uppercase tracking-wider text-center">{t('position')}</th>
+                  <th className="px-6 py-3 text-xs font-bold text-slate-400 uppercase tracking-wider text-center">{t('quantity')}</th>
+                  <th className="px-6 py-3 text-xs font-bold text-slate-400 uppercase tracking-wider text-right no-print">Дії</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {component.filling.map((f: FillingElement) => (
+                  <tr key={f.id} className="hover:bg-slate-50/50">
+                    <td className="px-6 py-4 text-sm font-semibold text-slate-700">{f.name}</td>
+                    <td className="px-6 py-4 text-sm">
+                      <span className="px-2 py-1 bg-slate-100 text-slate-600 rounded-md text-xs font-bold uppercase">
+                        {t(f.type as any)}
+                      </span>
+                    </td>
+                    <td className="px-6 py-4 text-sm text-slate-600 whitespace-nowrap">
+                      <span className="font-mono">{f.width}x{f.height}x{f.depth}</span>
+                    </td>
+                    <td className="px-6 py-4 text-sm text-slate-700 text-center">{f.position}mm</td>
+                    <td className="px-6 py-4 text-sm text-slate-700 font-bold text-center">{f.quantity}</td>
+                    <td className="px-6 py-4 text-right no-print">
+                      <div className="flex items-center justify-end gap-1">
+                        <button
+                          onClick={() => handleEditFilling(f)}
+                          className="p-1.5 text-slate-400 hover:text-emerald-600 hover:bg-emerald-50 rounded-lg transition-colors"
+                        >
+                          <Edit className="w-4 h-4" />
+                        </button>
+                        <button
+                          onClick={() => onDeleteFilling(f.id)}
+                          className="p-1.5 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
       </section>
 
       <div className="mt-8 p-4 bg-amber-50 rounded-xl border border-amber-100">
@@ -330,6 +619,30 @@ const DetailView = ({ component, onBack, t, thickness }: any) => {
           Розраховано для ДСП товщиною {thickness} мм. Всі розміри вказані в міліметрах.
         </p>
       </div>
+
+      {isDetailModalOpen && (
+        <DetailFormModal
+          t={t}
+          onClose={() => {
+            setIsDetailModalOpen(false);
+            setEditingDetail(null);
+          }}
+          onSubmit={handleDetailSubmit}
+          detail={editingDetail?.detail}
+        />
+      )}
+
+      {isFillingModalOpen && (
+        <FillingFormModal
+          t={t}
+          onClose={() => {
+            setIsFillingModalOpen(false);
+            setEditingFilling(null);
+          }}
+          onSubmit={handleFillingSubmit}
+          element={editingFilling}
+        />
+      )}
     </div>
   );
 };
@@ -521,6 +834,244 @@ const ComponentFormModal = ({ t, onClose, onSubmit }: any) => {
             className="flex-1 py-4 bg-emerald-600 text-white font-bold rounded-2xl shadow-lg hover:bg-emerald-700 transition-all"
           >
             {t('calculate')}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+const DetailFormModal = ({ t, onClose, onSubmit, detail }: any) => {
+  const [name, setName] = useState(detail?.name || '');
+  const [width, setWidth] = useState<number>(detail?.width || 0);
+  const [height, setHeight] = useState<number>(detail?.height || 0);
+  const [quantity, setQuantity] = useState<number>(detail?.quantity || 1);
+
+  const handleSubmit = () => {
+    if (!name || !width || !height || !quantity) return;
+    onSubmit({ name, width, height, quantity });
+  };
+
+  return (
+    <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+      <div className="bg-white w-full max-w-md rounded-3xl p-8">
+        <div className="flex justify-between items-center mb-6">
+          <h2 className="text-2xl font-bold text-slate-800">
+            {detail ? t('editDetail') : t('addDetail')}
+          </h2>
+          <button onClick={onClose} className="p-1 hover:bg-slate-100 rounded-full">
+            <X className="w-5 h-5 text-slate-400" />
+          </button>
+        </div>
+
+        <div className="space-y-4">
+          <div>
+            <label className="block text-xs font-bold text-slate-400 uppercase mb-2">
+              {t('detailName')}
+            </label>
+            <input
+              autoFocus
+              className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 outline-none focus:ring-2 focus:ring-emerald-500"
+              placeholder="Напр. Бокова стінка"
+              value={name}
+              onChange={e => setName(e.target.value)}
+            />
+          </div>
+
+          <div className="grid grid-cols-2 gap-4">
+            <div>
+              <label className="block text-xs font-bold text-slate-400 uppercase mb-2">
+                {t('width')}
+              </label>
+              <input
+                type="number"
+                className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 outline-none focus:ring-2 focus:ring-emerald-500"
+                value={width || ''}
+                onChange={e => setWidth(Number(e.target.value))}
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-bold text-slate-400 uppercase mb-2">
+                {t('height')}
+              </label>
+              <input
+                type="number"
+                className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 outline-none focus:ring-2 focus:ring-emerald-500"
+                value={height || ''}
+                onChange={e => setHeight(Number(e.target.value))}
+              />
+            </div>
+          </div>
+
+          <div>
+            <label className="block text-xs font-bold text-slate-400 uppercase mb-2">
+              {t('quantity')}
+            </label>
+            <input
+              type="number"
+              className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 outline-none focus:ring-2 focus:ring-emerald-500"
+              value={quantity || ''}
+              onChange={e => setQuantity(Number(e.target.value))}
+            />
+          </div>
+        </div>
+
+        <div className="flex gap-3 mt-8">
+          <button
+            onClick={onClose}
+            className="flex-1 py-4 text-slate-600 font-bold hover:bg-slate-50 rounded-xl transition-colors"
+          >
+            {t('cancel')}
+          </button>
+          <button
+            onClick={handleSubmit}
+            disabled={!name || !width || !height || !quantity}
+            className="flex-1 py-4 bg-emerald-600 text-white font-bold rounded-xl shadow-lg shadow-emerald-200 hover:bg-emerald-700 disabled:opacity-50 disabled:shadow-none transition-all"
+          >
+            {t('save')}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+const FillingFormModal = ({ t, onClose, onSubmit, element }: any) => {
+  const [type, setType] = useState<FillingType>(element?.type || FillingType.SHELF);
+  const [name, setName] = useState(element?.name || '');
+  const [width, setWidth] = useState<number>(element?.width || 0);
+  const [height, setHeight] = useState<number>(element?.height || 0);
+  const [depth, setDepth] = useState<number>(element?.depth || 0);
+  const [position, setPosition] = useState<number>(element?.position || 0);
+  const [quantity, setQuantity] = useState<number>(element?.quantity || 1);
+
+  const handleSubmit = () => {
+    if (!name || !width || !height || !depth) return;
+    onSubmit({ type, name, width, height, depth, position, quantity });
+  };
+
+  return (
+    <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+      <div className="bg-white w-full max-w-lg max-h-[90vh] overflow-y-auto rounded-3xl p-8">
+        <div className="flex justify-between items-center mb-6">
+          <h2 className="text-2xl font-bold text-slate-800">
+            {element ? t('editFilling') : t('addFilling')}
+          </h2>
+          <button onClick={onClose} className="p-1 hover:bg-slate-100 rounded-full">
+            <X className="w-5 h-5 text-slate-400" />
+          </button>
+        </div>
+
+        <div className="space-y-6">
+          <div>
+            <label className="block text-xs font-bold text-slate-400 uppercase mb-3">
+              {t('fillingType')}
+            </label>
+            <div className="flex flex-wrap gap-2">
+              {[FillingType.SHELF, FillingType.DRAWER, FillingType.PARTITION].map(ft => (
+                <button
+                  key={ft}
+                  onClick={() => setType(ft)}
+                  className={`px-4 py-2 rounded-full text-xs font-bold uppercase tracking-widest border-2 transition-all ${
+                    type === ft
+                      ? 'border-emerald-500 bg-emerald-50 text-emerald-700'
+                      : 'border-slate-100 bg-slate-50 text-slate-400 hover:border-slate-200'
+                  }`}
+                >
+                  {t(ft as any)}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div>
+            <label className="block text-xs font-bold text-slate-400 uppercase mb-2">
+              Назва елемента
+            </label>
+            <input
+              autoFocus
+              className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 outline-none focus:ring-2 focus:ring-emerald-500"
+              placeholder="Напр. Полиця 1, Шухляда верхня"
+              value={name}
+              onChange={e => setName(e.target.value)}
+            />
+          </div>
+
+          <div className="grid grid-cols-3 gap-4">
+            <div>
+              <label className="block text-xs font-bold text-slate-400 uppercase mb-2">
+                {t('width')}
+              </label>
+              <input
+                type="number"
+                className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 outline-none focus:ring-2 focus:ring-emerald-500"
+                value={width || ''}
+                onChange={e => setWidth(Number(e.target.value))}
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-bold text-slate-400 uppercase mb-2">
+                {t('height')}
+              </label>
+              <input
+                type="number"
+                className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 outline-none focus:ring-2 focus:ring-emerald-500"
+                value={height || ''}
+                onChange={e => setHeight(Number(e.target.value))}
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-bold text-slate-400 uppercase mb-2">
+                {t('depth')}
+              </label>
+              <input
+                type="number"
+                className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 outline-none focus:ring-2 focus:ring-emerald-500"
+                value={depth || ''}
+                onChange={e => setDepth(Number(e.target.value))}
+              />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-2 gap-4">
+            <div>
+              <label className="block text-xs font-bold text-slate-400 uppercase mb-2">
+                {t('position')}
+              </label>
+              <input
+                type="number"
+                className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 outline-none focus:ring-2 focus:ring-emerald-500"
+                value={position || ''}
+                onChange={e => setPosition(Number(e.target.value))}
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-bold text-slate-400 uppercase mb-2">
+                {t('quantity')}
+              </label>
+              <input
+                type="number"
+                className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 outline-none focus:ring-2 focus:ring-emerald-500"
+                value={quantity || ''}
+                onChange={e => setQuantity(Number(e.target.value))}
+              />
+            </div>
+          </div>
+        </div>
+
+        <div className="flex gap-3 mt-10">
+          <button
+            onClick={onClose}
+            className="flex-1 py-4 text-slate-500 font-bold hover:bg-slate-50 rounded-xl transition-colors"
+          >
+            {t('cancel')}
+          </button>
+          <button
+            onClick={handleSubmit}
+            disabled={!name || !width || !height || !depth}
+            className="flex-1 py-4 bg-emerald-600 text-white font-bold rounded-2xl shadow-lg hover:bg-emerald-700 disabled:opacity-50 transition-all"
+          >
+            {t('save')}
           </button>
         </div>
       </div>

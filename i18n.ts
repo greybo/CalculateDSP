@@ -40,7 +40,20 @@ export const translations = {
     back: 'Назад',
     noProjects: 'Немає активних проєктів. Створіть новий!',
     noComponents: 'У цьому проєкті ще немає елементів.',
-    confirmDelete: 'Ви впевнені, що хочете видалити?'
+    confirmDelete: 'Ви впевнені, що хочете видалити?',
+    mainDetails: 'Основні деталі',
+    cabinetFilling: 'Наповнення тумби',
+    addDetail: 'Додати деталь',
+    editDetail: 'Редагувати деталь',
+    addFilling: 'Додати елемент наповнення',
+    editFilling: 'Редагувати елемент',
+    fillingType: 'Тип елемента',
+    SHELF: 'Полиця',
+    DRAWER: 'Шухляда',
+    PARTITION: 'Перегородка',
+    noMainDetails: 'Немає основних деталей. Додайте першу!',
+    noFilling: 'Немає елементів наповнення. Додайте перший!',
+    position: 'Позиція'
   },
   en: {
     title: 'DSP Cut Calculator',
@@ -80,7 +93,20 @@ export const translations = {
     back: 'Back',
     noProjects: 'No active projects. Create one!',
     noComponents: 'This project has no components yet.',
-    confirmDelete: 'Are you sure you want to delete?'
+    confirmDelete: 'Are you sure you want to delete?',
+    mainDetails: 'Main Details',
+    cabinetFilling: 'Cabinet Filling',
+    addDetail: 'Add Detail',
+    editDetail: 'Edit Detail',
+    addFilling: 'Add Filling Element',
+    editFilling: 'Edit Element',
+    fillingType: 'Element Type',
+    SHELF: 'Shelf',
+    DRAWER: 'Drawer',
+    PARTITION: 'Partition',
+    noMainDetails: 'No main details. Add the first one!',
+    noFilling: 'No filling elements. Add the first one!',
+    position: 'Position'
   }
 };
 
