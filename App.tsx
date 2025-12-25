@@ -641,6 +641,8 @@ const DetailView = ({ component, onBack, t, thickness, onUpdateDetail, onDeleteD
           }}
           onSubmit={handleFillingSubmit}
           element={editingFilling}
+          component={component}
+          thickness={thickness}
         />
       )}
     </div>
@@ -936,18 +938,30 @@ const DetailFormModal = ({ t, onClose, onSubmit, detail }: any) => {
   );
 };
 
-const FillingFormModal = ({ t, onClose, onSubmit, element }: any) => {
+const FillingFormModal = ({ t, onClose, onSubmit, element, component, thickness }: any) => {
   const [type, setType] = useState<FillingType>(element?.type || FillingType.SHELF);
   const [name, setName] = useState(element?.name || '');
   const [width, setWidth] = useState<number>(element?.width || 0);
   const [height, setHeight] = useState<number>(element?.height || 0);
-  const [depth, setDepth] = useState<number>(element?.depth || 0);
+  const [depth, setDepth] = useState<number>(element?.depth || component?.params.depth || 0);
   const [position, setPosition] = useState<number>(element?.position || 0);
   const [quantity, setQuantity] = useState<number>(element?.quantity || 1);
 
   const handleSubmit = () => {
-    if (!name || !width || !height || !depth) return;
-    onSubmit({ type, name, width, height, depth, position, quantity });
+    let finalWidth = width;
+    let finalHeight = height;
+    let finalDepth = depth;
+
+    // Для поличок автоматично розраховуємо ширину
+    if (type === FillingType.SHELF) {
+      finalWidth = component.params.width - (2 * thickness);
+      finalHeight = thickness; // висота полички = товщина матеріалу
+    }
+
+    if (!name || !finalDepth) return;
+    if (type !== FillingType.SHELF && (!finalWidth || !finalHeight)) return;
+
+    onSubmit({ type, name, width: finalWidth, height: finalHeight, depth: finalDepth, position, quantity });
   };
 
   return (
@@ -997,41 +1011,68 @@ const FillingFormModal = ({ t, onClose, onSubmit, element }: any) => {
             />
           </div>
 
-          <div className="grid grid-cols-3 gap-4">
-            <div>
-              <label className="block text-xs font-bold text-slate-400 uppercase mb-2">
-                {t('width')}
-              </label>
-              <input
-                type="number"
-                className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 outline-none focus:ring-2 focus:ring-emerald-500"
-                value={width || ''}
-                onChange={e => setWidth(Number(e.target.value))}
-              />
+          {type === FillingType.SHELF ? (
+            // Для поличок - тільки глибина (ширина та висота розраховуються автоматично)
+            <>
+              <div className="p-4 bg-blue-50 rounded-xl border border-blue-100">
+                <p className="text-xs text-blue-800 font-medium">
+                  ℹ️ Ширина полички автоматично розрахується: {component.params.width} - 2×{thickness} = {component.params.width - (2 * thickness)} мм
+                </p>
+                <p className="text-xs text-blue-700 mt-1">
+                  Висота = товщина матеріалу ({thickness} мм)
+                </p>
+              </div>
+              <div>
+                <label className="block text-xs font-bold text-slate-400 uppercase mb-2">
+                  {t('depth')} (мм)
+                </label>
+                <input
+                  type="number"
+                  className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 outline-none focus:ring-2 focus:ring-emerald-500"
+                  value={depth || ''}
+                  onChange={e => setDepth(Number(e.target.value))}
+                  placeholder={`За замовчуванням: ${component.params.depth}`}
+                />
+              </div>
+            </>
+          ) : (
+            // Для шухляд та перегородок - всі розміри вручну
+            <div className="grid grid-cols-3 gap-4">
+              <div>
+                <label className="block text-xs font-bold text-slate-400 uppercase mb-2">
+                  {t('width')}
+                </label>
+                <input
+                  type="number"
+                  className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 outline-none focus:ring-2 focus:ring-emerald-500"
+                  value={width || ''}
+                  onChange={e => setWidth(Number(e.target.value))}
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-bold text-slate-400 uppercase mb-2">
+                  {t('height')}
+                </label>
+                <input
+                  type="number"
+                  className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 outline-none focus:ring-2 focus:ring-emerald-500"
+                  value={height || ''}
+                  onChange={e => setHeight(Number(e.target.value))}
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-bold text-slate-400 uppercase mb-2">
+                  {t('depth')}
+                </label>
+                <input
+                  type="number"
+                  className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 outline-none focus:ring-2 focus:ring-emerald-500"
+                  value={depth || ''}
+                  onChange={e => setDepth(Number(e.target.value))}
+                />
+              </div>
             </div>
-            <div>
-              <label className="block text-xs font-bold text-slate-400 uppercase mb-2">
-                {t('height')}
-              </label>
-              <input
-                type="number"
-                className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 outline-none focus:ring-2 focus:ring-emerald-500"
-                value={height || ''}
-                onChange={e => setHeight(Number(e.target.value))}
-              />
-            </div>
-            <div>
-              <label className="block text-xs font-bold text-slate-400 uppercase mb-2">
-                {t('depth')}
-              </label>
-              <input
-                type="number"
-                className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 outline-none focus:ring-2 focus:ring-emerald-500"
-                value={depth || ''}
-                onChange={e => setDepth(Number(e.target.value))}
-              />
-            </div>
-          </div>
+          )}
 
           <div className="grid grid-cols-2 gap-4">
             <div>
@@ -1068,7 +1109,7 @@ const FillingFormModal = ({ t, onClose, onSubmit, element }: any) => {
           </button>
           <button
             onClick={handleSubmit}
-            disabled={!name || !width || !height || !depth}
+            disabled={!name || !depth || (type !== FillingType.SHELF && (!width || !height))}
             className="flex-1 py-4 bg-emerald-600 text-white font-bold rounded-2xl shadow-lg hover:bg-emerald-700 disabled:opacity-50 transition-all"
           >
             {t('save')}
